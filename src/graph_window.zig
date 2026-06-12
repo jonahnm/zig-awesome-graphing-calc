@@ -81,10 +81,10 @@ pub fn init() !void {
     glfw.makeContextCurrent(window);
 
     std.log.debug("created window", .{});
-    pixelBuf = @ptrCast(try main.emmalloc.alloc(u8, 800 * 600 * 4));
-    for (0..600) |y| {
-        for (0..800) |x| {
-            const pix = ((y * 800) + x) * 4;
+    pixelBuf = @ptrCast(try main.emmalloc.alloc(u8, main.width * main.height * 4));
+    for (0..main.height) |y| {
+        for (0..main.width) |x| {
+            const pix = ((y * main.width) + x) * 4;
             pixelBuf[pix] = 255;
             pixelBuf[pix + 1] = 255;
             pixelBuf[pix + 2] = 255;
@@ -120,6 +120,16 @@ pub fn init() !void {
     opengl.useProgram(gprog);
     opengl.uniform1i(opengl.getUniformLocation(gprog, "uTex").?, 0);
     render_grid(5, 10);
+    zopengl.wrapper.texImage2D(.{
+        .data = pixelBuf,
+        .format = .rgba_integer,
+        .width = main.width,
+        .height = main.height,
+        .internal_format = .rgba8ui,
+        .level = 0,
+        .pixel_type = .unsigned_byte,
+        .target = .texture_2d,
+    });
     glfw.swapInterval(1);
 }
 pub fn deinit() void {
@@ -131,13 +141,13 @@ fn render_grid(
     x_lines: usize,
     y_lines: usize,
 ) void {
-    const x_gap = (800 - X_WIDTH * x_lines) / (x_lines + 1);
-    const y_gap = (600 - Y_WIDTH * y_lines) / (y_lines + 1);
+    const x_gap = (main.width - X_WIDTH * x_lines) / (x_lines + 1);
+    const y_gap = (main.height - Y_WIDTH * y_lines) / (y_lines + 1);
     for (0..x_lines) |i| {
         for (0..X_WIDTH) |p| {
-            for (0..600) |y| {
+            for (0..main.height) |y| {
                 const x = i * x_gap + p;
-                const pix = ((y * 800) + x) * 4;
+                const pix = ((y * main.width) + x) * 4;
                 pixelBuf[pix] = 0;
                 pixelBuf[pix + 1] = 0;
                 pixelBuf[pix + 2] = 0;
@@ -147,9 +157,9 @@ fn render_grid(
     }
     for (0..y_lines) |i| {
         for (0..Y_WIDTH) |p| {
-            for (0..800) |x| {
+            for (0..main.width) |x| {
                 const y = i * y_gap + p;
-                const pix = ((y * 800) + x) * 4;
+                const pix = ((y * main.width) + x) * 4;
                 pixelBuf[pix] = 0;
                 pixelBuf[pix + 1] = 0;
                 pixelBuf[pix + 2] = 0;
@@ -163,16 +173,7 @@ pub fn updateAndRender() void {
     //   opengl.clearBufferfv(.color, 0, &[_]f32{ 0.1, 0.1, 0.1, 1.0 });
     opengl.activeTexture(.texture_0);
     opengl.bindTexture(.texture_2d, tex);
-    zopengl.wrapper.texImage2D(.{
-        .data = pixelBuf,
-        .format = .rgba_integer,
-        .width = 800,
-        .height = 600,
-        .internal_format = .rgba8ui,
-        .level = 0,
-        .pixel_type = .unsigned_byte,
-        .target = .texture_2d,
-    });
+    zopengl.wrapper.texSubImage2D(.texture_2d, 0, 0, 0, main.width, main.height, .rgba_integer, .unsigned_byte, pixelBuf);
     opengl.useProgram(gprog);
     opengl.drawElements(.triangles, 6, .unsigned_int, 0);
     window.swapBuffers();
